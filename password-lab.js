@@ -82,11 +82,13 @@
   const returned=new URLSearchParams(location.search);
   if(returned.get("training_result")==="submitted"){
     const campaign=returned.get("campaign")||"sample-campaign";
+    let sample=null;
+    try{sample=JSON.parse(sessionStorage.getItem("hpcs_training_sample")||"null");sessionStorage.removeItem("hpcs_training_sample")}catch(error){}
     const notice=document.getElementById("training-return-notice");
-    if(notice){notice.style.display="block";notice.innerHTML="<strong>✓ TRAINING SUBMISSION RECEIVED</strong><br>Campaign: "+esc(campaign)+"<br>Result: Form submitted successfully. Dummy values were discarded and no password was transmitted.";}
+    if(notice){notice.style.display="block";notice.innerHTML="<strong>✓ TRAINING SUBMISSION RECEIVED</strong><br>Campaign: "+esc(campaign)+"<br>Username entered: "+esc(sample?.username||"Unavailable")+"<br>Dummy password entered: "+esc(sample?.dummyPassword||"Unavailable")+"<br><small>Displayed once from this browser tab, then cleared. Do not use real credentials.</small>";}
     window.openLab("phishing");
-    output(["[EVENT] Training form submitted.","[CAMPAIGN] "+campaign,"[FIELDS] "+(returned.get("fields")||"sample fields"),"[PRIVACY] Entered values were discarded; no password was sent back.","[RESULT] Awareness simulation completed."]);
-    result("SIMULATED SUBMISSION RECEIVED — campaign: "+campaign);
+    output(["[EVENT] Training form submitted.","[CAMPAIGN] "+campaign,"[FIELDS] "+(returned.get("fields")||"sample fields"),"[USERNAME ENTERED] "+(sample?.username||"Unavailable in this tab"),"[DUMMY PASSWORD ENTERED] "+(sample?.dummyPassword||"Unavailable in this tab"),"[PRIVACY] Values passed only through this browser tab's temporary session storage and cleared after display; nothing was sent to a server.","[RESULT] Awareness simulation completed."]);
+    result("SIMULATED SUBMISSION RECEIVED — entered sample shown above.");
     state("EVENT RECEIVED");meter(100);
   }
 })();
