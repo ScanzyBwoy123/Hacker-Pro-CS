@@ -109,5 +109,6 @@ function renderProgress(){let el=document.getElementById('progressPaths');if(!el
 function resetProgress(){if(confirm('Reset all Hacker Pro progress stored in this browser?')){state={completed:[],points:0,labs:[],activity:[]};save();renderCourses();renderActivity();toast('Progress reset')}}
 renderCourses();renderGlossary();renderActivity();updateStats();
 </script>
+<script src="password-lab.js"></script>
 </body>
 </html>
