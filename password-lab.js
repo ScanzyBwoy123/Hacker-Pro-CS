@@ -49,7 +49,7 @@
     const j=jobs.find(x=>x.id===active);el("hpc-title").textContent=j.title;el("hpc-desc").textContent=j.desc;el("hpc-done").textContent=String(completed.size).padStart(2,"0");el("hpc-runs").textContent=String(runs).padStart(2,"0");el("hpc-jobstate").textContent="READY";el("hpc-progress").style.width=completed.has(active)?"100%":"0%";
     screen(header(j).concat(["[OK] Workspace initialized.","[OK] Safe simulation profile loaded.","[READY] Awaiting operator input.","","Select an action in the JOB CONTROLS panel."]));
     const c=el("hpc-controls");
-    if(active==="password")c.innerHTML='<h3>Credential strength inspection</h3><p>Use a fictional sample only. The text stays in this browser tab and is not stored.</p><input class="hpc-input" id="hpc-pass" type="text" autocomplete="off" placeholder="Example: River!Cloud2026"><button class="hpc-btn" id="hpc-analyze">ANALYZE SAMPLE</button><button class="hpc-btn secondary" id="hpc-demo">RUN DICTIONARY DEMO</button><div class="hpc-log" id="hpc-mini">Awaiting command…</div>';
+    if(active==="password")c.innerHTML='<h3>Interactive password test</h3><p>Enter a made-up password. It stays in this browser tab. The lab checks only a small, safe demonstration candidate list.</p><label for="hpc-pass" style="display:block;color:#8ba9bf;font-size:10px">FICTIONAL TEST PASSWORD</label><input class="hpc-input" id="hpc-pass" type="password" autocomplete="off" placeholder="Create a sample password"><label for="hpc-method" style="display:block;color:#8ba9bf;font-size:10px">SIMULATION METHOD</label><select class="hpc-input" id="hpc-method"><option value="dictionary">Common-password dictionary</option><option value="patterns">Predictable pattern examples</option></select><button class="hpc-btn" id="hpc-attack">RUN ATTACK</button><button class="hpc-btn secondary" id="hpc-stop" disabled>STOP</button><button class="hpc-btn secondary" id="hpc-clear">RESET TEST</button><div class="hpc-log" id="hpc-mini">Ready. No real account or network is contacted.</div>';
     if(active==="logs")c.innerHTML='<h3>Prepared event stream</h3><p>Run the analysis job against the supplied fictional authentication and firewall events.</p><button class="hpc-btn" id="hpc-logs">ANALYZE EVENT LOG</button><button class="hpc-btn secondary" id="hpc-filter">SHOW FAILED LOGINS</button><div class="hpc-log" id="hpc-mini">Dataset: training-auth.log · 6 events</div>';
     if(active==="network")c.innerHTML='<h3>Fictional lab topology</h3><p>Discover hosts from a preloaded private training map. This does not scan your Wi-Fi or internet.</p><button class="hpc-btn" id="hpc-map">DISCOVER LAB HOSTS</button><button class="hpc-btn secondary" id="hpc-routes">INSPECT ROUTES</button><div class="hpc-log" id="hpc-mini">Scope: 10.10.0.0/24 · simulated</div>';
     if(active==="hash")c.innerHTML='<h3>Integrity comparison</h3><p>Compare known sample fingerprints to identify whether a training file has changed.</p><button class="hpc-btn" id="hpc-hash">VERIFY SAMPLE FILES</button><button class="hpc-btn secondary" id="hpc-explain">EXPLAIN HASHING</button><div class="hpc-log" id="hpc-mini">Dataset: 3 fictional file records</div>';
@@ -58,8 +58,41 @@
   function output(lines,progress=100){runs++;el("hpc-runs").textContent=String(runs).padStart(2,"0");el("hpc-jobstate").textContent="JOB FINISHED";el("hpc-progress").style.width=progress+"%";screen(header(jobs.find(x=>x.id===active)).concat(lines));}
   function bindJob(j){
     if(j.id==="password"){
-      el("hpc-analyze").onclick=()=>{const p=el("hpc-pass").value;if(!p){el("hpc-mini").textContent="ERROR: Enter a fictional sample first.";return;}let pool=(/[a-z]/.test(p)?26:0)+(/[A-Z]/.test(p)?26:0)+(/[0-9]/.test(p)?10:0)+(/[^A-Za-z0-9]/.test(p)?33:0);const bits=Math.round(p.length*Math.log2(Math.max(pool,1)));const weak=/password|qwerty|123456|admin/i.test(p)||p.length<8;output(["[JOB] credential-audit --sample-input","[INFO] Character count: "+p.length,"[INFO] Character pool estimate: "+pool,"[INFO] Entropy heuristic: "+bits+" bits",weak?"[WARN] Weak or predictable sample detected.":"[OK] Sample has useful length/variety; use unique credentials and MFA.","[DONE] Analysis complete. This is an educational estimate, not a crack-time prediction."]);el("hpc-mini").textContent=(weak?"WEAK SAMPLE":"REVIEW PASSED")+" · "+bits+" estimated bits";};
-      el("hpc-demo").onclick=()=>output(["[JOB] dictionary-demo --fixed-dummy-target","[INFO] Target is a hard-coded training string; no user input is attacked.","[TRY] 123456  -> no match","[TRY] password -> no match","[TRY] welcome  -> no match","[TRY] password123 -> MATCH","[DONE] Dummy target found after 4 sample candidates.","[LESSON] Common passwords are easy to guess. Use long, unique credentials and MFA."]); 
+      const pass=el("hpc-pass"), method=el("hpc-method"), run=el("hpc-attack"), stop=el("hpc-stop"), clear=el("hpc-clear"), mini=el("hpc-mini");
+      const dictionary=["123456","password","123456789","qwerty","password123","admin123","welcome1","letmein","iloveyou","abc123","monkey","dragon"];
+      const patterns=["Summer2026!","Welcome123!","Name@123","Password@1","January2026","Admin@123","Football2026!","Qwerty123!","Student@123","Monday2026!","Hello@123","ChangeMe2026!"];
+      let timer=null, attempts=[], position=0, target="";
+      function stopRun(message){if(timer!==null)clearInterval(timer);timer=null;run.disabled=false;stop.disabled=true;if(message)mini.textContent=message;el("hpc-jobstate").textContent="STOPPED";}
+      run.onclick=()=>{
+        if(timer!==null)return;
+        target=pass.value;
+        if(!target){mini.textContent="ERROR: Enter a fictional sample password first.";pass.focus();return;}
+        if(target.length>64){mini.textContent="ERROR: Use a sample of 64 characters or fewer.";return;}
+        attempts=method.value==="dictionary"?dictionary:patterns;position=0;
+        run.disabled=true;stop.disabled=false;el("hpc-progress").style.width="0%";el("hpc-jobstate").textContent="RUNNING";
+        const title=method.value==="dictionary"?"common-password dictionary":"predictable-pattern examples";
+        const lines=header(jobs.find(x=>x.id===active)).concat(["[JOB] local-password-guess-simulation","[SCOPE] One fictional sample entered by you","[METHOD] "+title,"[SAFETY] Candidate checks run only in this browser tab.","","[START] Beginning controlled candidate checks…"]);
+        screen(lines);mini.textContent="Simulation running · 0 / "+attempts.length+" candidates";
+        timer=setInterval(()=>{
+          const candidate=attempts[position];
+          const matched=candidate===target;
+          lines.push("[TRY "+String(position+1).padStart(2,"0")+"] "+candidate+"  ->  "+(matched?"MATCH":"NO MATCH"));
+          position++;
+          screen(lines);el("hpc-progress").style.width=Math.round(position/attempts.length*100)+"%";
+          mini.textContent="Attempts: "+position+" / "+attempts.length;
+          if(matched){
+            stopRun("MATCH FOUND · This sample appears in the selected demonstration list.");
+            lines.push("","[RESULT] The sample was found in "+position+" candidate checks.","[LESSON] Predictable passwords can be guessed. Use a long, unique passphrase and enable MFA.");
+            screen(lines);el("hpc-jobstate").textContent="MATCH FOUND";el("hpc-progress").style.width="100%";
+          } else if(position>=attempts.length){
+            stopRun("NOT FOUND · The sample was not in this small list; this does not prove it is strong.");
+            lines.push("","[RESULT] No match in "+attempts.length+" demonstration candidates.","[LIMIT] This is not a real cracking engine and cannot estimate real-world crack time.","[LESSON] Prefer long, unique passwords generated by a password manager; enable MFA.");
+            screen(lines);el("hpc-jobstate").textContent="NO MATCH";el("hpc-progress").style.width="100%";
+          }
+        },260);
+      };
+      stop.onclick=()=>stopRun("Stopped by operator · partial candidate checks shown above.");
+      clear.onclick=()=>{stopRun();pass.value="";position=0;el("hpc-progress").style.width="0%";el("hpc-jobstate").textContent="READY";mini.textContent="Test reset. Enter a new fictional sample.";screen(header(jobs.find(x=>x.id===active)).concat(["[OK] Test state cleared.","[READY] Awaiting a new fictional sample."]));};
     }
     if(j.id==="logs"){
       el("hpc-logs").onclick=()=>output(["[JOB] analyze training-auth.log","[INFO] Loaded 6 prepared events.","[OK] Successful student sign-ins: 2","[WARN] Failed admin sign-ins: 3 from the same fictional source.","[WARN] Blocked outbound connection: documentation-only test address.","[ASSESSMENT] Repeated failed admin authentication warrants review.","[RECOMMEND] Rate limiting, MFA, alerting, and account lockout policy.","[DONE] Event analysis complete."]);
