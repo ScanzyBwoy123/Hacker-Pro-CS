@@ -68,7 +68,7 @@
       $("social-reset").onclick=()=>{$("social-action").selectedIndex=0;result("Case reset. Awaiting analysis.");state("READY");meter(0);output(["[CASE] SOCIAL-CASE-014","[READY] Select an investigation action."])};
     }
     if(active==="phishing"){
-      $("phish-generate").onclick=()=>{const raw=$("phish-label").value.trim()||"sample-campaign",slug=raw.toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32)||"sample-campaign",kind=$("phish-type").value,host=kind==="delivery"?"parcel-update.training.invalid":kind==="reward"?"claim-reward.training.invalid":"account-check.training.invalid",url="https://"+host+"/verify?campaign="+encodeURIComponent(slug),lure=kind==="delivery"?"Delivery problem notice":kind==="reward"?"Unexpected prize or reward":"Urgent account warning";output(["[JOB] generate-fictional-phishing-link","[CAMPAIGN] "+slug,"[MESSAGE TYPE] "+lure,"[GENERATED URL] "+url,"","[WARNING] The .invalid domain is reserved and will not resolve to a real website.","[TRAINING] Inspect the urgency, unfamiliar domain and request to verify.","[SAFETY] This simulator does not host pages, redirect visitors or collect credentials."]);result("TRAINING LINK GENERATED: "+url);state("SIMULATION READY");meter(100)};
+      $("phish-generate").onclick=()=>{const raw=$("phish-label").value.trim()||"sample-campaign",slug=raw.toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,32)||"sample-campaign",kind=$("phish-type").value,lure=kind==="delivery"?"Delivery notification":kind==="reward"?"Prize notification":"Account alert",url=new URL("phishing-training.html",location.href);url.searchParams.set("campaign",slug);const link=url.toString();output(["[JOB] generate-fictional-phishing-link","[CAMPAIGN] "+slug,"[MESSAGE TYPE] "+lure,"[GENERATED URL] "+link,"","[TRAINING] Open this link to view the practice form.","[SAFETY] The form discards dummy values and returns only a submission status to this site."]);result("TRAINING LINK GENERATED: "+link+" — open it in a new tab to run the exercise.");state("SIMULATION READY");meter(100)};
       $("phish-reset").onclick=()=>{$("phish-label").value="";$("phish-type").selectedIndex=0;result("No training link generated yet.");state("READY");meter(0);output(["[READY] Waiting for a fictional campaign label."])};
     }
     if(active==="logs"){
@@ -79,4 +79,13 @@
     }
   }
   window.openLab=function(id){if(!ops.some(o=>o.id===id))return;active=id;showPage("environment");render();$("labWorkspace").scrollIntoView({behavior:"smooth",block:"start"})};
+  const returned=new URLSearchParams(location.search);
+  if(returned.get("training_result")==="submitted"){
+    const campaign=returned.get("campaign")||"sample-campaign";
+    window.openLab("phishing");
+    output(["[EVENT] Training form submitted.","[CAMPAIGN] "+campaign,"[FIELDS] "+(returned.get("fields")||"sample fields"),"[PRIVACY] Entered values were discarded; no password was sent back.","[RESULT] Awareness simulation completed."]);
+    result("SIMULATED SUBMISSION RECEIVED — campaign: "+campaign);
+    state("EVENT RECEIVED");meter(100);
+    history.replaceState(null,"",location.pathname);
+  }
 })();
